@@ -758,7 +758,8 @@ public final class MainActivity extends Activity {
         @JavascriptInterface
         public void pickPdf() {
             main.post(() -> {
-                Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("application/pdf")
+                Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*")
+                        .putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"application/pdf", "image/*"})
                         .addCategory(Intent.CATEGORY_OPENABLE);
                 try {
                     startActivityForResult(i, REQ_PDF);
@@ -857,14 +858,20 @@ public final class MainActivity extends Activity {
         }
         if (res != RESULT_OK) return;
         if (req == REQ_CAMERA) {
+            // Some camera apps (Oppo / ColorOS) return before the photo is fully saved: Photos.prepare waits for it.
             File f = PhotoProvider.captureFile(this);
-            if (f.exists() && f.length() > 0) loadPhoto(Uri.fromFile(f));
-            else if (data != null && data.getData() != null) loadPhoto(data.getData());
-            else toast("The camera did not return a photo. Try again.");
+            Uri u = (f.exists() || data == null || data.getData() == null) ? Uri.fromFile(f) : data.getData();
+            loadPhoto(u);
         } else if (req == REQ_GALLERY && data != null && data.getData() != null) {
             loadPhoto(data.getData());
         } else if (req == REQ_PDF && data != null && data.getData() != null) {
-            importPdf(data.getData());
+            Uri u = data.getData();
+            String type = null;
+            try {
+                type = getContentResolver().getType(u);
+            } catch (RuntimeException ignored) { }
+            if (type != null && type.startsWith("image/")) loadPhoto(u);   // a photo picked here works too
+            else importPdf(u);
         }
     }
 
