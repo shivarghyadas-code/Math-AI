@@ -36,13 +36,37 @@
     ]
   };
   const LEVEL_SHORT = { board: 'Class 11–12', jee: 'JEE', ug: 'BSc / BTech', pg: 'MSc' };
-  const MODE_TAG = { ask: '', teach: 'Teach me', board: 'Exam answer', quiz: 'Quiz', check: 'Check my work' };
+  const MODE_TAG = { ask: '', teach: 'Teach me', board: 'Exam answer', quiz: 'Quiz', check: 'Check my work',
+    formula: 'Formulas', practice: 'Practice' };
+  // full mock papers offered first in Practice, per level
+  const MOCKS = {
+    board: [
+      ['★ Mock paper: Sem III (40 MCQ)', 'Make a FULL MOCK PAPER for WBCHSE Class 12 Semester III Mathematics: 40 MCQs, '
+        + '1 mark each, 40 marks, 1 hour 15 minutes, covering the whole Semester III syllabus at the official paper\'s '
+        + 'difficulty, including match-the-column, statement-based and assertion-reason questions.'],
+      ['★ Mock paper: Sem IV (40 marks)', 'Make a FULL MOCK PAPER for WBCHSE Class 12 Semester IV Mathematics: 40 marks, '
+        + 'all written. Short answer questions of 2 marks each (12 marks in total) and descriptive questions of 3 or 4 '
+        + 'marks each (28 marks in total). Chapter marks: Vectors 5, Three Dimensional Geometry 10, Integrals 9, '
+        + 'Application of Integrals 6, Differential Equations 5, Linear Programming 5.']
+    ],
+    jee: [
+      ['★ Mock test: JEE Main maths', 'Make a FULL MOCK PAPER for JEE Main Mathematics: 20 single-correct MCQs and 5 '
+        + 'numerical-value questions, +4 / −1 marking (no negative marking for numerical), mixed chapters, real JEE difficulty.']
+    ],
+    ug: [['★ Mixed revision test', 'Make a FULL MOCK PAPER: a 50-mark mixed BSc/BTech mathematics revision test across '
+      + 'calculus, linear algebra, ODEs, vector calculus and probability, with marks beside each question.']],
+    pg: [['★ Mixed revision test', 'Make a FULL MOCK PAPER: a CSIR-NET / GATE style mixed MSc mathematics test of 20 '
+      + 'questions across analysis, algebra, linear algebra, complex analysis, topology and ODE/PDE.']]
+  };
+  const CHIP_ASK = { teach: 'Teach me ', quiz: 'Quiz me on ', formula: 'Formula sheet for ', practice: 'Practice set on ' };
   const PLACE = {
     ask: 'Ask any maths question…',
     teach: 'Which topic should I teach you?',
     board: 'Which question should I answer for the exam?',
     quiz: 'Pick a topic, or type your answer…',
-    check: 'Add a photo of your solution, then send'
+    check: 'Add a photo of your solution, then send',
+    formula: 'Which topic\'s formulas do you need?',
+    practice: 'Which topic should I make questions on?'
   };
 
   const S = {
@@ -335,7 +359,9 @@
     S.mode = m;
     $$('.mode').forEach((b) => b.classList.toggle('on', b.dataset.mode === m));
     $('#marksRow').hidden = m !== 'board';
-    $('#chapters').hidden = !((m === 'quiz' || m === 'teach') && !modeRunning(m));
+    const chips = m === 'formula' || m === 'practice' || ((m === 'quiz' || m === 'teach') && !modeRunning(m));
+    $('#chapters').hidden = !chips;
+    if (chips) buildTopics();
     $('#input').placeholder = PLACE[m];
     if (m === 'check' && !S.attached && !quiet) $('#photoSheet').hidden = false;
   }
@@ -344,11 +370,19 @@
   }
   function buildTopics() {
     const chips = $('#chapters'); chips.innerHTML = '';
+    if (S.mode === 'practice') {
+      (MOCKS[S.settings.level] || MOCKS.board).forEach(([label, q]) => {
+        const b = document.createElement('button'); b.className = 'chap mock'; b.textContent = label;
+        b.onclick = () => send(q);
+        chips.appendChild(b);
+      });
+    }
     (TOPICS[S.settings.level] || TOPICS.board).forEach((c) => {
       const b = document.createElement('button'); b.className = 'chap'; b.textContent = c;
-      b.onclick = () => send((S.mode === 'teach' ? 'Teach me ' : 'Quiz me on ') + c + '.');
+      b.onclick = () => send((CHIP_ASK[S.mode] || 'Teach me ') + c + '.');
       chips.appendChild(b);
     });
+    chips.scrollLeft = 0;
   }
   function setMarks(n) {
     S.marks = n;

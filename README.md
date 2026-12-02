@@ -15,10 +15,15 @@ Gemini, or both together, and works without an account or login.
 - **Quiz me**: pick a topic. It asks one question at a time, marks your answer, explains mistakes and keeps score.
 - **Check my work**: photograph your own solution or proof. It marks each line ✓/✗, gives the marks you'd get and
   shows the correct solution.
+- **Formulas**: a one-topic revision sheet — every formula with its conditions, standard results, common mistakes
+  and the question types examiners ask.
+- **Practice**: a chapter-wise question bank with the answer right after each question, or a full mock paper
+  (WBCHSE Semester III 40-MCQ paper, Semester IV 40-mark written paper with its chapter marks, JEE Main maths,
+  or a mixed BSc/BTech or MSc test).
 - **Exact graphs**: the AI writes the function and the app draws the curve itself (asymptotes, marked maxima and
   minima, π-axis for trig graphs), so graphs are never hand-drawn wrong. Proper formulas (KaTeX), matrices and
   labelled geometry figures.
-- **Level**: Class 11–12, JEE, BSc / BTech or MSc. The topic lists in *Teach me* and *Quiz me* follow the level.
+- **Level**: Class 11–12, JEE, BSc / BTech or MSc. The topic lists in *Teach me*, *Quiz me*, *Formulas* and *Practice* follow the level.
 - **বাংলা** answers (formulas and terms stay in English), light/dark mode, three text sizes.
 - Share a question to the app from WhatsApp, Gallery or a PDF, or select text anywhere and pick **Math AI**.
 

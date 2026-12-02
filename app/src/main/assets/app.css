@@ -129,6 +129,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 #chapters { display: flex; gap: 6px; overflow-x: auto; padding: 0 2px 6px; scrollbar-width: none; }
 #chapters::-webkit-scrollbar { display: none; }
 .chap { flex: none; font-size: .78em; padding: 4px 10px; border-radius: 14px; background: var(--brand-soft); color: var(--brand); }
+.chap.mock { background: var(--brand); color: var(--brand-ink); font-weight: 600; }
 #attach { display: flex; align-items: center; gap: 10px; padding: 4px 6px 8px; font-size: .85em; color: var(--muted); }
 #attach img { width: 46px; height: 46px; object-fit: cover; border-radius: 10px; border: 1px solid var(--line); }
 #attach .x { margin-left: auto; width: 30px; height: 30px; border-radius: 50%; background: var(--code); }

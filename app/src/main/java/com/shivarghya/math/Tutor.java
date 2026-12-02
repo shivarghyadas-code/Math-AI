@@ -160,6 +160,35 @@ final class Tutor {
                     + "a sensible total and say so). Then show the fully correct solution, and end with 2 or 3 points on "
                     + "what to do differently next time.]";
         }
+        if ("formula".equals(mode)) {
+            return "[FORMULA SHEET MODE: give me a complete revision sheet for the topic I named, at " + levelName(level)
+                    + " level, that fits on a few phone screens. Group it under short ### headings. For each item give the "
+                    + "formula or theorem in LaTeX, its CONDITIONS (domain, hypotheses, when it fails) and, if needed, one "
+                    + "line on when to use it. Include standard results and identities examiners expect to be known, "
+                    + "important special cases, and a small table where it helps (e.g. standard derivatives/integrals). "
+                    + "End with **Common mistakes** (3 to 5 bullets) and **Must-know questions** (3 typical exam question "
+                    + "types for this topic). No long derivations. Double-check every formula, sign and condition.]";
+        }
+        if ("practice".equals(mode)) {
+            String pattern;
+            switch (level == null ? "" : level) {
+                case "jee": pattern = "a JEE Main / Advanced style set: 10 questions (single-correct MCQs, a few "
+                        + "multi-correct and numerical-value questions), easy to hard"; break;
+                case "ug": pattern = "a BSc / BTech university question set: 8 questions (short problems, theory "
+                        + "questions and proofs) with marks shown beside each, easy to hard"; break;
+                case "pg": pattern = "an MSc / CSIR-NET / GATE / IIT-JAM style set: 8 questions (MCQs, true/false with "
+                        + "proof or counterexample, and proofs), easy to hard"; break;
+                default: pattern = "a WBCHSE board style chapter-wise question bank: 10 questions mixing 1-mark MCQs, "
+                        + "2-mark short answers and 3/4/5-mark descriptive problems, with marks shown beside each, easy to "
+                        + "hard, covering every important type from the chapter (NCERT-based)";
+            }
+            return "[PRACTICE MODE: make " + pattern + " on the topic I named. Make the questions new (not copied "
+                    + "from a book), correct and solvable, at real exam difficulty. If I ask for a FULL MOCK PAPER, follow "
+                    + "the exact pattern I give, with section headings, marks and time. Write each question's answer RIGHT "
+                    + "AFTER it: for an MCQ the correct option and one line why; for a problem the key steps and the final "
+                    + "answer. Verify every answer before writing it. Use a graph or figure only if the question needs one. "
+                    + "End with one line: what to revise if I get many of these wrong.]";
+        }
         return "";
     }
 }

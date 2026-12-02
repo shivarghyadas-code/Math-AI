@@ -190,7 +190,7 @@ public final class MainActivity extends Activity {
 
     // ------------------------------------------------------------------ asking Gemini
 
-    private static final String[] MODES = {"ask", "teach", "board", "quiz", "check"};
+    private static final String[] MODES = {"ask", "teach", "board", "quiz", "check", "formula", "practice"};
 
     private static String validMode(String m) {
         for (String x : MODES) if (x.equals(m)) return m;
@@ -240,6 +240,8 @@ public final class MainActivity extends Activity {
                     text = "check".equals(mode) ? "Check my solution in the photo."
                             : "quiz".equals(mode) ? "Quiz me on the topic in the photo."
                             : "teach".equals(mode) ? "Teach me the topic of the question in the photo."
+                            : "formula".equals(mode) ? "Give me the formula sheet for the topic in the photo."
+                            : "practice".equals(mode) ? "Make a practice set on the topic in the photo."
                             : "Solve or explain the maths question in the photo.";
                 }
                 String note = Tutor.modeNote(mode, m.optInt("marks"), level);
