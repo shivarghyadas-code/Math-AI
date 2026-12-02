@@ -1,0 +1,48 @@
+# Math AI
+
+A private maths teacher for an Android phone (made for an Oppo F31 Pro). It covers everything from WBCHSE Class 11–12
+and JEE to BSc, BTech (engineering maths) and MSc, answers with Anthropic's Claude (your own API key), Google's free
+Gemini, or both together, and works without an account or login.
+
+## What it does
+- **Ask**: type, speak (🎤) or photograph (📷) any maths question. Problems come back as *Given → To find → Method →
+  Solution → Answer → Check*, with a reason for every step and the answer verified (substituted back, differentiated back…).
+- **Teach me**: a one-to-one tuition class on any topic. It teaches one small part at a time (idea → definitions →
+  worked example → exam example → common mistakes), asks you a check question after each part, and explains again
+  more simply if you get it wrong. Ends with a formula summary and a practice set.
+- **Exam answer**: pick 1–10 marks and get the answer an examiner wants (WBCHSE board, or a university BSc/BTech/MSc
+  exam), with a list of where each mark comes from.
+- **Quiz me**: pick a topic. It asks one question at a time, marks your answer, explains mistakes and keeps score.
+- **Check my work**: photograph your own solution or proof. It marks each line ✓/✗, gives the marks you'd get and
+  shows the correct solution.
+- **Exact graphs**: the AI writes the function and the app draws the curve itself (asymptotes, marked maxima and
+  minima, π-axis for trig graphs), so graphs are never hand-drawn wrong. Proper formulas (KaTeX), matrices and
+  labelled geometry figures.
+- **Level**: Class 11–12, JEE, BSc / BTech or MSc. The topic lists in *Teach me* and *Quiz me* follow the level.
+- **বাংলা** answers (formulas and terms stay in English), light/dark mode, three text sizes.
+- Share a question to the app from WhatsApp, Gallery or a PDF, or select text anywhere and pick **Math AI**.
+
+## Private
+- Chats and photos are stored only inside the app on the phone. *Delete all chats* in Settings wipes them.
+- The only thing sent anywhere is the question you ask, to the AI you chose (Claude or Gemini), to get the answer.
+- The app needs only the internet permission. Camera, gallery and voice typing are done by the phone's own apps.
+
+## One-time setup
+1. Install `Math-AI.apk` from the **download** branch or the latest Release.
+2. Open the app → Settings. Add a **Gemini** key (free, aistudio.google.com/apikey — the same key as your other apps
+   works) and/or a **Claude** key (console.anthropic.com → API keys; the API needs prepaid credit, separate from a
+   Claude.ai subscription). For each: **Paste** → **Test key** → **Save**.
+3. Claude model: Haiku (cheapest), Sonnet (best value, default) or Opus (strongest).
+
+**Both at once:** save both keys and choose **Both**. The AI you pick as first answers; if it can't (no credit, free
+limit used up, server busy) the other one answers automatically. Each answer is labelled with the AI that wrote it and
+has an **Ask Gemini too / Ask Claude too** button for a second opinion.
+
+## Build
+GitHub Actions builds the APK on every push to `main`. Add the repository secret `KEYSTORE_PASS` (any long password).
+The first build makes a signing key, locks it with that password and saves it as `signing/release.jks.enc`,
+so every later update installs over the old app.
+
+Plain Android (Java) with no libraries. The screen is a local web page (`app/src/main/assets`) using bundled
+KaTeX, marked and DOMPurify (MIT/Apache licences, see `assets/lib`). Graphs are drawn by `assets/plot.js`
+(a small safe expression parser, no `eval`).
