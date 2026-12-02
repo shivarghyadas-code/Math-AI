@@ -42,7 +42,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  */
 public final class MainActivity extends Activity {
     private static final int REQ_CAMERA = 1, REQ_GALLERY = 2, REQ_VOICE = 3, REQ_PDF = 4;
-    private static final int MAX_TURNS = 24, MAX_IMAGES_SENT = 12;
+    private static final int MAX_TURNS = 24, MAX_IMAGES_SENT = 40;
 
     private WebView web;
     private Store store;
@@ -51,8 +51,7 @@ public final class MainActivity extends Activity {
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService work = Executors.newSingleThreadExecutor();
     private final ExecutorService photos = Executors.newSingleThreadExecutor();
-    private final ExecutorService pdfWork = Executors.newSingleThreadExecutor();     // draws PDF pages
-    private final ExecutorService pdfImport = Executors.newSingleThreadExecutor();   // copies big PDFs in
+    private final ExecutorService pdfWork = Executors.newSingleThreadExecutor();     // copies PDFs in, draws pages
     private final AtomicInteger pageSeq = new AtomicInteger();
     private volatile boolean[] importCancel;
     private volatile String pendingPdfLabel;
@@ -69,7 +68,10 @@ public final class MainActivity extends Activity {
         store = new Store(this);
         chats = new Chats(this);
         pdfs = new Pdfs(this);
-        pdfImport.execute(pdfs::cleanUp);
+        pdfWork.execute(() -> {
+            pdfs.clearAll();
+            deleteTree(new File(getFilesDir(), "pdfs"));   // the short-lived "PDF books" library of v1.0.3
+        });
         boolean dark = "dark".equals(store.get("theme"));
 
         web = new WebView(this);
@@ -208,32 +210,95 @@ public final class MainActivity extends Activity {
 
     // ------------------------------------------------------------------ PDF books
 
+    private static void deleteTree(File f) {
+        File[] kids = f.listFiles();
+        if (kids != null) for (File k : kids) deleteTree(k);
+        //noinspection ResultOfMethodCallIgnored
+        f.delete();
+    }
+
+    /**
+     * Uploads a PDF (answer script, question paper, notes…). Up to 30 pages: every page is attached to the next
+     * question at once. Longer: the student picks which pages (App.onPdfPick).
+     */
     private void importPdf(Uri uri) {
-        if (importCancel != null) { toast("A PDF is already being added. Wait for it to finish."); return; }
+        if (importCancel != null) { toast("A PDF is already being uploaded. Wait for it to finish."); return; }
         final boolean[] cancel = {false};
         importCancel = cancel;
-        js("App.onPdfProgress(0, " + q("Starting…") + ")");
-        pdfImport.execute(() -> {
+        js("App.onPdfProgress(0, " + q("Opening the PDF…") + ")");
+        pdfWork.execute(() -> {
+            JSONObject m = null;
             try {
                 final long[] last = {0};
-                JSONObject m = pdfs.importPdf(getContentResolver(), uri, (done, total) -> {
+                m = pdfs.importPdf(getContentResolver(), uri, (done, total) -> {
                     long now = System.currentTimeMillis();
                     if (now - last[0] < 250) return;
                     last[0] = now;
                     int pct = total > 0 ? (int) Math.min(99, done * 100 / total) : -1;
-                    js("App.onPdfProgress(" + pct + "," + q(Pdfs.mb(done) + (total > 0 ? " of " + Pdfs.mb(total) : "")) + ")");
+                    js("App.onPdfProgress(" + pct + "," + q("Uploading… " + Pdfs.mb(done)
+                            + (total > 0 ? " of " + Pdfs.mb(total) : "")) + ")");
                 }, cancel);
-                js("App.onPdfImported(" + q(pdfs.list()) + "," + q(m.optString("id")) + ")");
             } catch (Pdfs.Cancelled e) {
-                js("App.onPdfImported(" + q(pdfs.list()) + ",'')");
                 toast("Stopped. The PDF was not added.");
             } catch (Exception e) {
-                js("App.onPdfImported(" + q(pdfs.list()) + ",'')");
-                toast(e.getMessage() == null ? "Could not add that PDF." : e.getMessage());
+                toast(e.getMessage() == null ? "Could not open that PDF." : e.getMessage());
             } finally {
                 importCancel = null;
             }
+            if (m == null) { js("App.onPdfDone()"); return; }
+            int pages = m.optInt("pages");
+            if (pages <= Pdfs.MAX_PAGES_PER_QUESTION) {
+                attachPages(m, 1, pages);
+            } else {
+                js("App.onPdfDone()");
+                js("App.onPdfPick(" + q(m.toString()) + ")");
+            }
         });
+    }
+
+    /** Draws pages first..last (1-based) as pictures to go with the next question. Runs on pdfWork. */
+    private void attachPages(JSONObject meta, int first, int last) {
+        String id = meta.optString("id"), name = meta.optString("name");
+        int count = last - first + 1;
+        int side = count <= 10 ? Pdfs.AI_SIDE : Pdfs.AI_SIDE_MANY, quality = count <= 10 ? 85 : 78;
+        try {
+            //noinspection ResultOfMethodCallIgnored
+            pendingPhoto().delete();
+            //noinspection ResultOfMethodCallIgnored
+            pendingThumb().delete();
+            clearPendingPdf();
+            File dir = pendingPdfDir();
+            byte[] thumb = null;
+            for (int pg = first; pg <= last; pg++) {
+                js("App.onPdfProgress(" + ((pg - first) * 100 / count) + ","
+                        + q("Reading page " + (pg - first + 1) + " of " + count + "…") + ")");
+                Bitmap b = pdfs.draw(id, pg - 1, side);
+                try {
+                    Pdfs.write(Pdfs.jpeg(b, quality), new File(dir, (pg - first) + ".jpg"));
+                    if (thumb == null) {
+                        Bitmap sm = Pdfs.shrink(b, Pdfs.THUMB_SIDE);
+                        thumb = Pdfs.jpeg(sm, 72);
+                        if (sm != b) sm.recycle();
+                        Pdfs.write(thumb, new File(dir, "t.jpg"));
+                    }
+                } finally {
+                    b.recycle();
+                }
+            }
+            int total = meta.optInt("pages");
+            String label = count == total ? "“" + name + "” (" + total + (total == 1 ? " page)" : " pages)")
+                    : (first == last ? "page " + first : "pages " + first + "–" + last) + " of “" + name + "”";
+            pendingPdfLabel = label;
+            js("App.onAttach(" + q(dataUrl(thumb)) + "," + q(label) + ")");
+        } catch (Exception e) {
+            clearPendingPdf();
+            toast(e.getMessage() == null ? "Could not read the PDF's pages." : e.getMessage());
+        } catch (OutOfMemoryError e) {
+            clearPendingPdf();
+            toast("Those pages are too big. Try fewer pages.");
+        } finally {
+            js("App.onPdfDone()");
+        }
     }
 
     private static String dataUrl(byte[] jpg) { return "data:image/jpeg;base64," + Base64.encodeToString(jpg, Base64.NO_WRAP); }
@@ -295,8 +360,8 @@ public final class MainActivity extends Activity {
                 if (!imgs.isEmpty()) {
                     if (sendPhoto[i]) {
                         if (!pdf.isEmpty()) {
-                            parts.put(new JSONObject().put("text", "[Attached: " + pdf + " of the student's PDF, one "
-                                    + "picture per page, in order. Page numbers are the PDF's page numbers.]"));
+                            parts.put(new JSONObject().put("text", "[Attached PDF: " + pdf + ", one picture per page, "
+                                    + "in order. Page numbers are the PDF's own page numbers. Read every page.]"));
                         }
                         for (String name : imgs) {
                             File f = chats.image(id, name);
@@ -306,18 +371,19 @@ public final class MainActivity extends Activity {
                         }
                     } else {
                         parts.put(new JSONObject().put("text", pdf.isEmpty() ? "[The student sent a photo here earlier.]"
-                                : "[The student sent " + pdf + " of a PDF here earlier.]"));
+                                : "[The student sent the PDF " + pdf + " here earlier.]"));
                     }
                 }
                 String mode = m.optString("mode", "ask");
                 String text = m.optString("text").trim();
                 if (text.isEmpty()) {
-                    text = "check".equals(mode) ? "Check my solution in the photo."
+                    text = "check".equals(mode) ? (pdf.isEmpty() ? "Check my solution in the photo." : "Check my answers in the PDF.")
                             : "quiz".equals(mode) ? "Quiz me on the topic in the photo."
                             : "teach".equals(mode) ? "Teach me the topic of the question in the photo."
                             : "formula".equals(mode) ? "Give me the formula sheet for the topic in the photo."
                             : "practice".equals(mode) ? "Make a practice set on the topic in the photo."
-                            : !pdf.isEmpty() ? "Explain these pages and solve the questions on them, step by step."
+                            : !pdf.isEmpty() ? "Read the PDF. If it has questions, solve them step by step; "
+                                    + "if it is my own written work, check it."
                             : "Solve or explain the maths question in the photo.";
                 }
                 String note = Tutor.modeNote(mode, m.optInt("marks"), level);
@@ -713,17 +779,6 @@ public final class MainActivity extends Activity {
             if (c != null) c[0] = true;
         }
 
-        @JavascriptInterface
-        public String listPdfs() { return pdfs.list(); }
-
-        @JavascriptInterface
-        public void deletePdf(String id) {
-            pdfWork.execute(() -> {
-                pdfs.delete(id);
-                js("App.onPdfList(" + q(pdfs.list()) + ")");
-            });
-        }
-
         /** Draws one page (1-based) for reading; the answer comes back in App.onPdfPage. */
         @JavascriptInterface
         public void pdfPage(String id, int page) {
@@ -748,56 +803,20 @@ public final class MainActivity extends Activity {
             });
         }
 
-        /** Prepares pages from..to (1-based) to go with the next question. */
+        /** For a PDF longer than 30 pages: attach pages from..to (1-based) to the next question. */
         @JavascriptInterface
         public void attachPdf(String id, int from, int to) {
-            JSONObject meta = pdfs.get(id);
-            if (meta == null) { toast("That PDF is not on the phone any more."); return; }
-            int total = meta.optInt("pages");
-            int a = Math.max(1, Math.min(from, to)), z = Math.min(total, Math.max(from, to));
-            if (a > total) { toast("This PDF has only " + total + " pages."); return; }
-            if (z - a + 1 > Pdfs.MAX_PAGES_PER_QUESTION) {
-                toast("Pick at most " + Pdfs.MAX_PAGES_PER_QUESTION + " pages for one question.");
-                return;
-            }
-            final int first = a, last = z;
-            js("App.onPdfAttaching(true)");
             pdfWork.execute(() -> {
-                try {
-                    //noinspection ResultOfMethodCallIgnored
-                    pendingPhoto().delete();
-                    //noinspection ResultOfMethodCallIgnored
-                    pendingThumb().delete();
-                    clearPendingPdf();
-                    File dir = pendingPdfDir();
-                    byte[] thumb = null;
-                    for (int pg = first; pg <= last; pg++) {
-                        Bitmap b = pdfs.draw(id, pg - 1, Pdfs.AI_SIDE);
-                        try {
-                            Pdfs.write(Pdfs.jpeg(b, 85), new File(dir, (pg - first) + ".jpg"));
-                            if (thumb == null) {
-                                Bitmap s = Pdfs.shrink(b, Pdfs.THUMB_SIDE);
-                                thumb = Pdfs.jpeg(s, 72);
-                                if (s != b) s.recycle();
-                                Pdfs.write(thumb, new File(dir, "t.jpg"));
-                            }
-                        } finally {
-                            b.recycle();
-                        }
-                    }
-                    String label = (first == last ? "page " + first : "pages " + first + "–" + last)
-                            + " of “" + meta.optString("name") + "”";
-                    pendingPdfLabel = label;
-                    js("App.onAttach(" + q(dataUrl(thumb)) + "," + q(label) + ")");
-                } catch (Exception e) {
-                    clearPendingPdf();
-                    toast(e.getMessage() == null ? "Could not read those pages." : e.getMessage());
-                } catch (OutOfMemoryError e) {
-                    clearPendingPdf();
-                    toast("Those pages are too big. Try fewer pages.");
-                } finally {
-                    js("App.onPdfAttaching(false)");
+                JSONObject meta = pdfs.get(id);
+                if (meta == null) { toast("Upload the PDF again."); js("App.onPdfDone()"); return; }
+                int total = meta.optInt("pages");
+                int a = Math.max(1, Math.min(from, to)), z = Math.min(total, Math.max(from, to));
+                if (a > total || z - a + 1 > Pdfs.MAX_PAGES_PER_QUESTION) {
+                    toast("Pick at most " + Pdfs.MAX_PAGES_PER_QUESTION + " pages, between 1 and " + total + ".");
+                    js("App.onPdfDone()");
+                    return;
                 }
+                attachPages(meta, a, z);
             });
         }
 
@@ -866,7 +885,6 @@ public final class MainActivity extends Activity {
         photos.shutdownNow();
         boolean[] ic = importCancel;
         if (ic != null) ic[0] = true;
-        pdfImport.shutdown();
         pdfWork.execute(pdfs::close);
         pdfWork.shutdown();
         if (web != null) {

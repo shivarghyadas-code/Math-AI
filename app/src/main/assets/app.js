@@ -64,7 +64,7 @@
     teach: 'Which topic should I teach you?',
     board: 'Which question should I answer for the exam?',
     quiz: 'Pick a topic, or type your answer…',
-    check: 'Add a photo of your solution, then send',
+    check: 'Add your answers (📷 or 📄), then send',
     formula: 'Which topic\'s formulas do you need?',
     practice: 'Which topic should I make questions on?'
   };
@@ -74,7 +74,7 @@
     settings: { lang: 'en', level: 'board', theme: 'light', size: 'm', ai: 'gemini', cmodel: 'sonnet', first: 'claude' }, hasKey: false,
     keys: { claude: false, gemini: false },
     liveEl: null, liveText: '', raf: 0,
-    pdf: { list: [], book: null, page: 1, importing: false }
+    pdf: { book: null, page: 1 }
   };
 
   // ------------------------------------------------------------------ helpers
@@ -228,12 +228,12 @@
     if (S.busy) { call('stop'); return; }
     let text = (textOverride != null ? textOverride : $('#input').value).trim();
     if (!text && !S.attached) {
-      toast(S.mode === 'check' ? 'Add a photo of your solution first' : 'Type a question first');
+      toast(S.mode === 'check' ? 'Add a photo or PDF of your answers first' : 'Type a question first');
       return;
     }
     if (!S.hasKey) { openSettings(); toast('Add your Claude or Gemini key first'); return; }
     if (S.mode === 'check' && !S.attached && text.length < 40) {
-      toast('Add a photo of your written solution (📷), or type your full solution');
+      toast('Add a photo or PDF of your written answers (📷 / 📄), or type your full solution');
       return;
     }
     const ok = call('send', S.chatId || '', text, S.mode, S.mode === 'board' ? S.marks : 0);
@@ -280,33 +280,38 @@
       $('#attachImg').src = dataUrl; $('#attach').hidden = false;
       $('#attachLabel').textContent = label ? '📄 ' + label.charAt(0).toUpperCase() + label.slice(1) : 'Photo added';
       $('#photoSheet').hidden = true;
-      if (label) { $('#pdfPage').hidden = true; toast('Pages added. Now type your question, or just send.'); }
+      if (label) {
+        $('#pdfPage').hidden = true;
+        toast(S.mode === 'check' ? 'PDF added. Tap send to check it.' : 'PDF added. Type your question, or just send.');
+      }
       $('#input').focus();
     },
-    // ---- PDF books
+    // ---- PDF upload
     onPdfProgress(pct, text) {
-      S.pdf.importing = true;
-      $('#pdfPage').hidden = false; showLibrary();
-      $('#pdfProg').hidden = false; $('#addPdf').disabled = true;
+      $('#photoSheet').hidden = true;
+      $('#pdfBusy').hidden = false;
       $('.prog').classList.toggle('unknown', pct < 0);
       $('#pdfBar').style.width = (pct < 0 ? 35 : pct) + '%';
-      $('#pdfProgText').textContent = 'Adding the PDF… ' + text;
+      $('#pdfProgText').textContent = text;
+      $('#pdfCancel').hidden = !/^Upload|^Opening/.test(text);
     },
-    onPdfImported(listJson, id) {
-      S.pdf.importing = false;
-      $('#pdfProg').hidden = true; $('#addPdf').disabled = false;
-      S.pdf.list = JSON.parse(listJson || '[]');
-      paintLibrary();
-      if (id) { toast('PDF added ✓'); openBook(id); }
+    onPdfDone() { $('#pdfBusy').hidden = true; S.pdf.busy = false; $('#usePages').disabled = false; },
+    /** a PDF longer than 30 pages: let the student choose the pages */
+    onPdfPick(json) {
+      const b = JSON.parse(json);
+      S.pdf.book = b;
+      $('#pdfTitle').textContent = b.name;
+      $('#pdfNote').textContent = 'This PDF has ' + b.pages + ' pages. Choose up to 30 pages to send with your question.';
+      $('#pgTotal').textContent = b.pages;
+      $('#pageImg').removeAttribute('src');
+      $('#pdfPage').hidden = false;
+      goPage(1);
+      $('#pgFrom').value = 1; $('#pgTo').value = Math.min(30, b.pages);
     },
-    onPdfList(listJson) { S.pdf.list = JSON.parse(listJson || '[]'); paintLibrary(); },
     onPdfPage(id, page, dataUrl) {
       if (!S.pdf.book || S.pdf.book.id !== id || page !== S.pdf.page) return;
       $('#pageWait').hidden = true;
       if (dataUrl) { $('#pageImg').src = dataUrl; $('#pageBox').scrollTop = 0; }
-    },
-    onPdfAttaching(on) {
-      const b = $('#usePages'); b.disabled = on; b.textContent = on ? 'Preparing the pages…' : 'Use these pages';
     },
     onVoice(text) {
       $('#micBtn').classList.remove('listening');
@@ -328,7 +333,8 @@
     back() {
       // Android back button. Return true if we handled it.
       if (!$('#settings').hidden) { closeSettings(); return true; }
-      if (!$('#pdfPage').hidden) { pdfBack(); return true; }
+      if (!$('#pdfBusy').hidden) return true;
+      if (!$('#pdfPage').hidden) { $('#pdfPage').hidden = true; return true; }
       if (!$('#drawer').hidden) { $('#drawer').hidden = true; return true; }
       if (!$('#photoSheet').hidden) { $('#photoSheet').hidden = true; return true; }
       if (S.msgs.length && !S.busy) { newChat(); return true; }
@@ -419,52 +425,8 @@
     $$('.mk').forEach((b) => b.classList.toggle('on', +b.dataset.m === n));
   }
 
-  // ------------------------------------------------------------------ PDF books
-  function sizeText(b) {
-    return b >= 1073741824 ? (b / 1073741824).toFixed(2) + ' GB' : Math.max(1, Math.round(b / 1048576)) + ' MB';
-  }
-  function openLibrary() {
-    $('#photoSheet').hidden = true; $('#drawer').hidden = true;
-    S.pdf.list = JSON.parse(call('listPdfs') || '[]');
-    showLibrary(); paintLibrary();
-    $('#pdfPage').hidden = false;
-  }
-  function showLibrary() {
-    S.pdf.book = null;
-    $('#pdfTitle').textContent = 'PDF books';
-    $('#pdfLib').hidden = false; $('#pdfReader').hidden = true;
-  }
-  function paintLibrary() {
-    const box = $('#pdfList'); box.innerHTML = '';
-    if (!S.pdf.list.length) { box.innerHTML = '<div class="empty">No PDFs yet. Add your first book above.</div>'; return; }
-    S.pdf.list.forEach((b) => {
-      const row = document.createElement('div'); row.className = 'book';
-      row.innerHTML = '<span class="ic">📘</span><button class="t"><b></b><span></span></button><button class="del">Delete</button>';
-      row.querySelector('b').textContent = b.name;
-      row.querySelector('.t span').textContent = b.pages + ' pages · ' + sizeText(b.size)
-        + (b.last > 1 ? ' · last read p. ' + b.last : '');
-      row.querySelector('.t').onclick = () => openBook(b.id);
-      const del = row.querySelector('.del');
-      del.onclick = () => {
-        if (!del.dataset.armed) {
-          del.dataset.armed = '1'; del.textContent = 'Delete?'; del.style.color = 'var(--bad)';
-          setTimeout(() => { if (del.isConnected) { delete del.dataset.armed; del.textContent = 'Delete'; del.style.color = ''; } }, 3000);
-          return;
-        }
-        call('deletePdf', b.id);
-      };
-      box.appendChild(row);
-    });
-  }
-  function openBook(id) {
-    const b = S.pdf.list.find((x) => x.id === id); if (!b) return;
-    S.pdf.book = b;
-    $('#pdfTitle').textContent = b.name;
-    $('#pdfLib').hidden = true; $('#pdfReader').hidden = false;
-    $('#pgTotal').textContent = b.pages;
-    $('#pageImg').removeAttribute('src');
-    goPage(b.last > 0 ? b.last : 1);
-  }
+  // ------------------------------------------------------------------ PDF upload
+  function pickPdf() { $('#photoSheet').hidden = true; call('pickPdf'); }
   function clampPage(n) {
     const t = S.pdf.book ? S.pdf.book.pages : 1;
     n = parseInt(n, 10); if (!(n >= 1)) n = 1;
@@ -473,19 +435,17 @@
   function goPage(n) {
     if (!S.pdf.book) return;
     n = clampPage(n);
-    S.pdf.page = n; S.pdf.book.last = n;
-    $('#pgNum').value = n; $('#pgFrom').value = n; $('#pgTo').value = n;
+    S.pdf.page = n;
+    $('#pgNum').value = n;
     $('#pageWait').hidden = false;
     call('pdfPage', S.pdf.book.id, n);
-  }
-  function pdfBack() {
-    if (S.pdf.book) { showLibrary(); paintLibrary(); } else $('#pdfPage').hidden = true;
   }
   function usePages() {
     if (!S.pdf.book) return;
     let a = clampPage($('#pgFrom').value), z = clampPage($('#pgTo').value);
     if (z < a) [a, z] = [z, a];
-    if (z - a + 1 > 10) { toast('Pick at most 10 pages for one question'); return; }
+    if (z - a + 1 > 30) { toast('Pick at most 30 pages at a time'); return; }
+    $('#usePages').disabled = true;
     call('attachPdf', S.pdf.book.id, a, z);
   }
 
@@ -542,10 +502,9 @@
     $('#takePhoto').onclick = () => { $('#photoSheet').hidden = true; call('attach', 'camera'); };
     $('#pickPhoto').onclick = () => { $('#photoSheet').hidden = true; call('attach', 'gallery'); };
     $('#attachX').onclick = () => { call('clearAttach'); clearAttachUi(); };
-    $('#pdfBtn').onclick = openLibrary;
-    $('#pickPdfPages').onclick = openLibrary;
-    $('#pdfBack').onclick = pdfBack;
-    $('#addPdf').onclick = () => call('pickPdf');
+    $('#pdfBtn').onclick = pickPdf;
+    $('#pickPdfPages').onclick = pickPdf;
+    $('#pdfBack').onclick = () => { $('#pdfPage').hidden = true; };
     $('#pdfCancel').onclick = () => call('cancelImport');
     $('#prevPg').onclick = () => goPage(S.pdf.page - 1);
     $('#nextPg').onclick = () => goPage(S.pdf.page + 1);
@@ -554,7 +513,7 @@
     $('#usePages').onclick = usePages;
     $('#pgFrom').onchange = () => {
       const a = clampPage($('#pgFrom').value), z = clampPage($('#pgTo').value);
-      $('#pgFrom').value = a; if (z < a || z - a >= 10) $('#pgTo').value = Math.min(a + 9, S.pdf.book ? S.pdf.book.pages : a);
+      $('#pgFrom').value = a; if (z < a || z - a >= 30) $('#pgTo').value = Math.min(a + 29, S.pdf.book ? S.pdf.book.pages : a);
     };
     // swipe left / right on the page to turn it (when not zoomed)
     (function () {

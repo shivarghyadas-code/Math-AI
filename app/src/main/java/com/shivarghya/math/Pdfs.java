@@ -11,7 +11,6 @@ import android.net.Uri;
 import android.os.ParcelFileDescriptor;
 import android.provider.OpenableColumns;
 
-import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
@@ -23,23 +22,21 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.List;
 
 /**
- * PDF books kept inside the app (up to 1 GB each). A whole book is far too big for any AI, so the student picks
- * the pages they need; those pages are drawn on the phone (PdfRenderer) and sent as pictures, like photos.
+ * A PDF the student uploads with a question: an answer script to check, a question paper, notes (up to 1 GB).
+ * Only one is kept at a time, in the app's cache. Its pages are drawn on the phone (PdfRenderer) and sent to the
+ * AI as pictures, like photos; the pictures are then saved with the chat and the PDF copy is not needed any more.
  *
- *   files/pdfs/b<id>.pdf   the book
- *   files/pdfs/b<id>.json  {id, name, size, pages, time, last}
+ *   cache/pdfin/b<id>.pdf   the uploaded PDF
+ *   cache/pdfin/b<id>.json  {id, name, size, pages, time, last}
  *
- * Not thread-safe for rendering: call render methods from one thread only.
+ * Not thread-safe: call everything from one thread only.
  */
 final class Pdfs {
     static final long MAX_BYTES = 1024L * 1024 * 1024;     // 1 GB
-    static final int MAX_PAGES_PER_QUESTION = 10;
-    static final int VIEW_SIDE = 1500, AI_SIDE = 1600, THUMB_SIDE = 480;
+    static final int MAX_PAGES_PER_QUESTION = 30;
+    static final int VIEW_SIDE = 1500, AI_SIDE = 1600, AI_SIDE_MANY = 1300, THUMB_SIDE = 480;
 
     interface Progress { void at(long done, long total); }
 
@@ -51,7 +48,7 @@ final class Pdfs {
     private PdfRenderer openRenderer;
 
     Pdfs(Context c) {
-        dir = new File(c.getFilesDir(), "pdfs");
+        dir = new File(c.getCacheDir(), "pdfin");
         //noinspection ResultOfMethodCallIgnored
         dir.mkdirs();
     }
@@ -76,11 +73,13 @@ final class Pdfs {
             // some apps don't answer; we still copy and check the size while copying
         }
         if (size > MAX_BYTES) throw new IOException("That PDF is " + mb(size) + ". The limit is 1 GB.");
+        if (!name.toLowerCase(java.util.Locale.ROOT).endsWith(".pdf")) name = name + ".pdf";
         long need = (size > 0 ? size : 50L * 1024 * 1024) + 100L * 1024 * 1024;
         if (dir.getUsableSpace() < need) {
             throw new IOException("Not enough free space on the phone. Free up " + mb(need) + " and try again.");
         }
 
+        clearAll();   // only one uploaded PDF at a time
         long now = System.currentTimeMillis();
         String id = "b" + now;
         while (metaFile(id).exists() || pdf(id).exists()) id = "b" + (++now);
@@ -134,7 +133,7 @@ final class Pdfs {
             throw new IOException("That PDF has no pages.");
         }
         try {
-            JSONObject m = new JSONObject().put("id", id).put("name", name.replaceAll("(?i)\\.pdf$", ""))
+            JSONObject m = new JSONObject().put("id", id).put("name", name)
                     .put("size", copied).put("pages", pages).put("time", System.currentTimeMillis()).put("last", 0);
             writeMeta(m);
             return m;
@@ -182,19 +181,6 @@ final class Pdfs {
         } catch (JSONException ignored) { }
     }
 
-    String list() {
-        File[] fs = dir.listFiles((d, n) -> n.endsWith(".json"));
-        List<JSONObject> out = new ArrayList<>();
-        if (fs != null) for (File f : fs) {
-            JSONObject m = get(f.getName().replace(".json", ""));
-            if (m != null) out.add(m);
-        }
-        Collections.sort(out, (a, b) -> Long.compare(b.optLong("time"), a.optLong("time")));
-        JSONArray a = new JSONArray();
-        for (JSONObject o : out) a.put(o);
-        return a.toString();
-    }
-
     /** Call from the render thread. */
     void delete(String id) {
         if (!validId(id)) return;
@@ -205,9 +191,10 @@ final class Pdfs {
         metaFile(id).delete();
     }
 
-    /** Removes half-copied files left by an import that was interrupted. */
-    void cleanUp() {
-        File[] fs = dir.listFiles((d, n) -> n.endsWith(".part") || n.endsWith(".jtmp"));
+    /** Closes and removes every uploaded PDF (and half-copied files from an interrupted upload). */
+    void clearAll() {
+        close();
+        File[] fs = dir.listFiles();
         if (fs != null) for (File f : fs) {
             //noinspection ResultOfMethodCallIgnored
             f.delete();

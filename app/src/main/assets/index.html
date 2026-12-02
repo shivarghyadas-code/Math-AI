@@ -22,7 +22,7 @@
         <div class="sub" id="levelLabel">Class 11–12</div>
       </div>
     </div>
-    <button class="icon" id="pdfBtn" aria-label="PDF books">
+    <button class="icon" id="pdfBtn" aria-label="Upload a PDF">
       <svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4M9 12h7M9 16h7"/></svg>
     </button>
     <button class="icon" id="newBtn" aria-label="New chat">
@@ -55,7 +55,7 @@
         <button class="starter" data-mode="practice" data-q="Practice set on Three Dimensional Geometry.">
           <b>Practice</b><span>3D Geometry questions with answers</span></button>
       </div>
-      <p class="hint">📷 Tap the camera to solve a question from your book, or pick <b>Check my work</b> and photograph your own solution.</p>
+      <p class="hint">📷 Tap the camera to solve a question from your book. 📄 Upload a PDF (up to 1 GB) of a question paper or your answer sheet — pick <b>Check my work</b> to get it marked.</p>
     </section>
     <div id="msgs"></div>
   </main>
@@ -116,37 +116,34 @@
 <div id="photoSheet" class="sheet-wrap" hidden>
   <div class="scrim" data-close></div>
   <div class="sheet">
-    <b>Add a photo</b>
+    <b>Add a photo or PDF</b>
     <button class="row-btn" id="takePhoto">📷 Take a photo</button>
     <button class="row-btn" id="pickPhoto">🖼️ Choose from gallery</button>
-    <button class="row-btn" id="pickPdfPages">📄 Pages from a PDF book</button>
+    <button class="row-btn" id="pickPdfPages">📄 Upload a PDF <span class="small">answer sheet, question paper, notes · up to 1 GB</span></button>
     <p class="small">Keep the whole question in the photo, flat and well lit.</p>
   </div>
 </div>
 
-<!-- PDF books -->
+<!-- PDF upload progress -->
+<div id="pdfBusy" class="sheet-wrap" hidden>
+  <div class="scrim"></div>
+  <div class="sheet">
+    <b>📄 PDF</b>
+    <div class="prog"><i id="pdfBar"></i></div>
+    <div class="prog-row"><span id="pdfProgText">Opening the PDF…</span><button class="pill" id="pdfCancel">Cancel</button></div>
+  </div>
+</div>
+
+<!-- Page picker, only for a PDF longer than 30 pages -->
 <div id="pdfPage" class="page" hidden>
   <header class="page-head">
     <button class="icon" id="pdfBack" aria-label="Back">
       <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>
     </button>
-    <b id="pdfTitle">PDF books</b>
+    <b id="pdfTitle">PDF</b>
   </header>
-
-  <div class="page-body" id="pdfLib">
-    <section class="card">
-      <button class="pill primary wide" id="addPdf">+ Add a PDF (up to 1 GB)</button>
-      <div id="pdfProg" hidden>
-        <div class="prog"><i id="pdfBar"></i></div>
-        <div class="prog-row"><span id="pdfProgText">Adding…</span><button class="pill" id="pdfCancel">Cancel</button></div>
-      </div>
-      <p class="small">Add your maths books, notes or question papers. They are kept only inside this app. Open a book,
-        go to the page, and ask about up to 10 pages at a time: the app sends just those pages to the AI.</p>
-    </section>
-    <div id="pdfList"></div>
-  </div>
-
-  <div class="page-body" id="pdfReader" hidden>
+  <div class="page-body" id="pdfReader">
+    <p class="small" id="pdfNote"></p>
     <div id="pageBox"><img id="pageImg" alt=""><div id="pageWait" class="typing"><i></i><i></i><i></i></div></div>
     <div class="nav-row">
       <button class="pill" id="prevPg">◀</button>
@@ -155,14 +152,13 @@
       <button class="pill" id="zoomPg" aria-label="Zoom">🔍</button>
     </div>
     <section class="card">
-      <h3>Ask about these pages</h3>
+      <h3>Pages to send</h3>
       <div class="range-row">
         <span>From page</span><input id="pgFrom" type="number" inputmode="numeric" min="1">
         <span>to</span><input id="pgTo" type="number" inputmode="numeric" min="1">
       </div>
-      <button class="pill primary wide" id="usePages">Use these pages</button>
-      <p class="small">Up to 10 pages for one question. Page numbers here are the PDF's own page numbers, which can
-        differ from the numbers printed in the book.</p>
+      <button class="pill primary wide" id="usePages">Send these pages with my question</button>
+      <p class="small">Up to 30 pages at a time. Ask about the next pages in your next message.</p>
     </section>
   </div>
 </div>

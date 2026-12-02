@@ -152,8 +152,10 @@ final class Tutor {
                     + "my final score, my weak points and what to revise.]";
         }
         if ("check".equals(mode)) {
-            return "[CHECK MY WORK: the photo or text is MY OWN solution or proof. Act as a strict but kind examiner. "
-                    + "First write out what question I was solving. Then go through my work line by line and mark each "
+            return "[CHECK MY WORK: the photo, PDF pages or text are MY OWN written answers (one solution, or a whole answer "
+                    + "script). Act as a strict but kind examiner. For a whole script, check EVERY answer in order and finish "
+                    + "with a marks table (question, marks given, out of) and the total. For each answer, first write out "
+                    + "what question I was solving. Then go through my work line by line and mark each "
                     + "step ✓ or ✗. Point out every mistake: wrong method or formula, algebra and arithmetic slips, sign "
                     + "errors, missing conditions (domain, constant of integration, ± roots, division by zero), logical "
                     + "gaps in proofs, and unclear notation. Give the marks I would get (if the total is not given, choose "

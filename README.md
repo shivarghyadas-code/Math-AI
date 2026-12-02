@@ -20,10 +20,9 @@ Gemini, or both together, and works without an account or login.
 - **Practice**: a chapter-wise question bank with the answer right after each question, or a full mock paper
   (WBCHSE Semester III 40-MCQ paper, Semester IV 40-mark written paper with its chapter marks, JEE Main maths,
   or a mixed BSc/BTech or MSc test).
-- **PDF books** (📄 at the top): add your maths books, notes or question papers, up to **1 GB each**. They are
-  copied into the app and kept only on the phone. Open a book, turn pages (swipe or ◀ ▶, jump to any page, 🔍 zoom),
-  pick up to 10 pages and ask about them — only those pages are sent to the AI, as pictures. You can also share or
-  open a PDF with Math AI from WhatsApp, Files or Drive.
+- **Upload a PDF** (📄 at the top, up to 1 GB): your answer sheet, a question paper, notes or any query. With
+  *Check my work* it marks the whole answer script answer by answer with a marks table and total; otherwise it solves
+  or explains what's in the PDF. A PDF of up to 30 pages is sent whole; for a longer one you choose which 30 pages.
 - **Exact graphs**: the AI writes the function and the app draws the curve itself (asymptotes, marked maxima and
   minima, π-axis for trig graphs), so graphs are never hand-drawn wrong. Proper formulas (KaTeX), matrices and
   labelled geometry figures.
