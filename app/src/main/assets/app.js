@@ -149,41 +149,8 @@
   }
 
   // ---- question paper maker
-  const PAPERS = {"sem4": {"label": "Sem IV · 40 marks", "text": "WBCHSE Class XII Semester IV Mathematics, Full Marks 40, Time 2 Hours, all written. Official topic-wise pattern (2-mark short answers 12 marks; 3/4-mark descriptive 28 marks): Vectors 1×2 + 1×3 = 5; Three Dimensional Geometry 1×2 + 2×4 = 10; Integrals 1×2 + 1×3 + 1×4 = 9; Application of Integrals 1×2 + 1×4 = 6; Differential Equations 1×2 + 1×3 = 5; Linear Programming 1×2 + 1×3 = 5. Sections: Section A — Short Answer (2 marks each), Section B — Descriptive (3 marks each), Section C — Descriptive (4 marks each).", "marks": 40}, "sem3": {"label": "Sem III · 40 MCQ", "text": "WBCHSE Class XII Semester III Mathematics, Full Marks 40, Time 1 Hour 15 Minutes, OMR: 40 MCQs of 1 mark each with options (A)–(D), covering the whole Semester III syllabus at the official paper's difficulty, including match-the-column, statement-based and assertion–reason questions.", "marks": 40}, "full": {"label": "Full syllabus · 80", "text": "WBCHSE Class XII Mathematics full syllabus (Semester III + IV chapters), Full Marks 80, Time 3 Hours, in the old full-year HS style: Group A — 1-mark MCQs, Group B — 2-mark short answers, Group C — 4-mark and 6-mark long answers.", "marks": 80}};
   const SUBJ = 'Mathematics';
-  const PS = { preset: 'sem4', choice: 'all', ans: 'yes' };
-  function paperUi() {
-    $$('#pPreset button').forEach((b) => b.classList.toggle('on', b.dataset.v === PS.preset));
-    $$('#pChoice button').forEach((b) => b.classList.toggle('on', b.dataset.v === PS.choice));
-    $$('#pAns button').forEach((b) => b.classList.toggle('on', b.dataset.v === PS.ans));
-    $('#pCustom').hidden = PS.preset !== 'custom';
-    const mcq = /MCQ/.test((PAPERS[PS.preset] || {}).label || '');
-    $('#pChoice').parentElement && ($('#pChoice').style.opacity = mcq ? '.4' : '1');
-  }
-  function openPaper() { paperUi(); $('#paperSheet').hidden = false; }
-  function makePaper() {
-    const ch = $('#pChapters').value.trim();
-    let t;
-    if (PS.preset === 'custom') {
-      const fm = Math.max(5, Math.min(100, parseInt($('#pMarks').value, 10) || 50));
-      const time = $('#pTime').value.trim();
-      t = 'Make a Mathematics question paper of Full Marks ' + fm + (time ? ', Time ' + time : '')
-        + ', in the WBCHSE Higher Secondary written-paper style (short answer 2-mark and 3-mark questions and 5-mark descriptive'
-        + ' questions as in the Semester IV pattern' + (fm >= 50 ? ', plus a Group A of 1-mark MCQs' : '') + '), marks distributed'
-        + ' over the chapters in proportion to the board\'s weightage, adding up to exactly ' + fm + '.';
-    } else {
-      t = 'Make a full question paper: ' + PAPERS[PS.preset].text;
-    }
-    if (ch) t += ' Only these chapters: ' + ch + ' (keep the same types of questions and the same full marks, spread over these chapters).';
-    if (!/MCQ/.test((PAPERS[PS.preset] || {}).label || '')) {
-      t += PS.choice === 'or' ? ' Give internal choice in the board\'s 2X way: for each question set an alternative with "OR" (answer any one).'
-        : ' All questions compulsory, no OR choices.';
-    }
-    t += PS.ans === 'yes' ? ' Add the answer key with step-wise marking scheme at the end.' : ' Paper only, no answers.';
-    $('#paperSheet').hidden = true;
-    setMode('paper', true);
-    send(t);
-  }
+  function openPaper() { if (window.Papers) Papers.open(); }
   /** "Save as PDF": lay the paper out on A4 and open Android's print screen */
   function printPaper(m) {
     const area = $('#printArea');
@@ -764,10 +731,7 @@
     $('#micBtn').onclick = () => { $('#micBtn').classList.add('listening'); call('voice', S.settings.lang); };
     $('#input').addEventListener('input', autoGrow);
     $$('.mode').forEach((b) => { b.onclick = () => { setMode(b.dataset.mode); if (b.dataset.mode === 'paper') openPaper(); }; });
-    $$('#pPreset button').forEach((b) => { b.onclick = () => { PS.preset = b.dataset.v; paperUi(); }; });
-    $$('#pChoice button').forEach((b) => { b.onclick = () => { PS.choice = b.dataset.v; paperUi(); }; });
-    $$('#pAns button').forEach((b) => { b.onclick = () => { PS.ans = b.dataset.v; paperUi(); }; });
-    $('#pMake').onclick = makePaper;
+    if (window.Papers) Papers.init({ subj: 'math', make: (t) => { setMode('paper', true); send(t); } });
     $$('#paperSheet [data-close]').forEach((x) => { x.onclick = () => { $('#paperSheet').hidden = true; }; });
     $('#lvBtn').onclick = openLvSheet;
     $$('#lvSheet .lv-opt').forEach((b) => { b.onclick = () => { setNextLv(b.dataset.lv); $('#lvSheet').hidden = true; }; });
