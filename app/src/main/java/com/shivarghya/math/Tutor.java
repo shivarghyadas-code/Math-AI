@@ -251,17 +251,6 @@ final class Tutor {
                 + "6. If I answered more questions than required, count only the required number of best valid answers and "
                 + "mark the rest \"extra\". Cross blank pages and note any page that seems missing.\n"
                 + "7. Write each question's marks, then add up the total and double-check it.\n\n"
-                + "FINALLY, so the app can mark my script in red ink, end your reply with one code block that starts with "
-                + "```marks and contains only JSON in this exact shape:\n"
-                + "{\"questions\":[{\"q\":\"1(a)\",\"got\":1.5,\"max\":2}],\"total\":{\"got\":12.5,\"max\":20},"
-                + "\"pages\":[{\"page\":1,\"marks\":[{\"q\":\"1(a)\",\"text\":\"1½/2\",\"y\":120}],"
-                + "\"items\":[{\"box\":[ymin,xmin,ymax,xmax],\"kind\":\"wrong\",\"fix\":\"correct version\"}]}]}\n"
-                + "Rules for the JSON: coordinates are on a 0-1000 scale of THAT page picture (0,0 = top-left; y down). "
-                + "\"box\" tightly surrounds the exact mistake (a word, number, formula or line). \"kind\" is one of wrong, "
-                + "spelling, grammar, missing, extra, blank, ok (ok = a correct final answer that deserves a tick). \"fix\" "
-                + "is the short correction to write beside it (at most 8 words or a short formula in plain text, no LaTeX, "
-                + "e.g. \"x = 3\", \"+ C missing\", \"-½ spelling\"). For \"missing\", box the place where the missing "
-                + "step should be. \"marks\" gives each question's mark to write in the left margin at height y, near where "
-                + "that answer starts. Include every page, even with empty items. Output valid JSON only inside the block.]";
+                + Markup.jsonSpec() + "]";
     }
 }
