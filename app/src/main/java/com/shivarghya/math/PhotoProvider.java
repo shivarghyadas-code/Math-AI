@@ -48,7 +48,7 @@ public final class PhotoProvider extends ContentProvider {
         return ParcelFileDescriptor.open(f, ParcelFileDescriptor.MODE_READ_ONLY);
     }
 
-    @Override public String getType(Uri uri) { return "image/jpeg"; }
+    @Override public String getType(Uri uri) { return uri.getPath() != null && uri.getPath().endsWith(".pdf") ? "application/pdf" : "image/jpeg"; }
 
     @Override
     public Cursor query(Uri uri, String[] projection, String selection, String[] args, String sort) {

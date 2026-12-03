@@ -193,4 +193,38 @@ final class Tutor {
         }
         return "";
     }
+
+    /**
+     * Added in "Check my work" when the answers came as photos or PDF pages: the student's marking rules, and the
+     * hidden ```marks block the app uses to write the marks on the pages in red ink.
+     */
+    static String markupNote(int photos, String level) {
+        boolean board = level == null || "board".equals(level);
+        return "[MARK MY SCRIPT ON THE PAGES. The " + photos + (photos == 1 ? " picture is" : " pictures are")
+                + " MY OWN handwritten answer script, pages in order (picture 1 = page 1). Mark it like a strict but fair "
+                + (board ? "WBCHSE head examiner" : "university examiner") + ":\n"
+                + "1. Read every line. Work out each question I answered; use the question paper and full marks if they are "
+                + "visible, otherwise choose sensible full marks per question and say so.\n"
+                + "2. Step-wise marking as in the official marking scheme: marks for each key concept, formula, step, "
+                + "diagram and final answer; partial credit for partly correct answers.\n"
+                + "3. Check the maths carefully: wrong method or formula, algebra and arithmetic slips, sign errors, missing conditions (domain, constant of integration, ± roots, division by zero), logical gaps in proofs, wrong or missing final answer. Rough work must be in the margin / rough space, not mixed into the answer.\n"
+                + "4. SPELLING: point out EVERY spelling mistake and deduct ½ mark for each from that question (not below 0).\n"
+                + "5. GRAMMAR: point out every grammatical error in my sentences and write the correct sentence (no marks off "
+                + "unless it changes the meaning).\n"
+                + "6. If I answered more questions than required, count only the required number of best valid answers and "
+                + "mark the rest \"extra\". Cross blank pages and note any page that seems missing.\n"
+                + "7. Write each question's marks, then add up the total and double-check it.\n\n"
+                + "FINALLY, so the app can mark my script in red ink, end your reply with one code block that starts with "
+                + "```marks and contains only JSON in this exact shape:\n"
+                + "{\"questions\":[{\"q\":\"1(a)\",\"got\":1.5,\"max\":2}],\"total\":{\"got\":12.5,\"max\":20},"
+                + "\"pages\":[{\"page\":1,\"marks\":[{\"q\":\"1(a)\",\"text\":\"1½/2\",\"y\":120}],"
+                + "\"items\":[{\"box\":[ymin,xmin,ymax,xmax],\"kind\":\"wrong\",\"fix\":\"correct version\"}]}]}\n"
+                + "Rules for the JSON: coordinates are on a 0-1000 scale of THAT page picture (0,0 = top-left; y down). "
+                + "\"box\" tightly surrounds the exact mistake (a word, number, formula or line). \"kind\" is one of wrong, "
+                + "spelling, grammar, missing, extra, blank, ok (ok = a correct final answer that deserves a tick). \"fix\" "
+                + "is the short correction to write beside it (at most 8 words or a short formula in plain text, no LaTeX, "
+                + "e.g. \"x = 3\", \"+ C missing\", \"-½ spelling\"). For \"missing\", box the place where the missing "
+                + "step should be. \"marks\" gives each question's mark to write in the left margin at height y, near where "
+                + "that answer starts. Include every page, even with empty items. Output valid JSON only inside the block.]";
+    }
 }

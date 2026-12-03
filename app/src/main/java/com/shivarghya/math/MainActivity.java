@@ -388,6 +388,9 @@ public final class MainActivity extends Activity {
                             : "Solve or explain the maths question in the photo.";
                 }
                 String note = Tutor.modeNote(mode, m.optInt("marks"), level);
+                if ("check".equals(mode) && countImages(m) > 0) {
+                    note = (note.isEmpty() ? "" : note + "\n\n") + Tutor.markupNote(countImages(m), level);
+                }
                 parts.put(new JSONObject().put("text", note.isEmpty() ? text : text + "\n\n" + note));
             } else {
                 String t = m.optString("text");
@@ -408,6 +411,46 @@ public final class MainActivity extends Activity {
             out.add(m.optString("img"));
         }
         return out;
+    }
+
+    /** In "Check my work" with photos: draw the red-ink marks on the pages and save the PDF. */
+    private void markScript(JSONObject chat, JSONObject reply, StringBuilder notes) {
+        try {
+            JSONArray ms = chat.getJSONArray("messages");
+            JSONObject q = null;
+            for (int i = ms.length() - 1; i >= 0; i--) {
+                if ("user".equals(ms.getJSONObject(i).optString("role"))) { q = ms.getJSONObject(i); break; }
+            }
+            if (q == null || !"check".equals(q.optString("mode"))) return;
+            List<String> names = new ArrayList<>();
+            JSONArray ia = q.optJSONArray("imgs");
+            if (ia != null && ia.length() > 0) { for (int k = 0; k < ia.length(); k++) names.add(ia.optString(k)); }
+            else if (!q.optString("img").isEmpty()) names.add(q.optString("img"));
+            if (names.isEmpty()) return;
+            String id = chat.getString("id");
+            List<File> pages = new ArrayList<>();
+            for (String n : names) {
+                File f = chats.image(id, n);
+                if (f != null) pages.add(f);
+            }
+            JSONObject marks = Markup.parse(reply.optString("text"));
+            if (marks != null) toast("Marking your script in red ink…");
+            if (marks == null) {
+                if (notes.length() > 0) notes.append(' ');
+                notes.append("(The red-ink marked script could not be drawn this time. Tap Try again for it.)");
+                return;
+            }
+            String pdf = "m" + System.currentTimeMillis() + ".pdf";
+            File out = new File(chats.imageDir(id), pdf);
+            if (Markup.makePdf(marks, pages, out, Chats.title(q.optString("text")))) {
+                reply.put("marked", pdf);
+                JSONObject t = marks.optJSONObject("total");
+                if (t != null) reply.put("score", Markup.num(t.opt("got")) + "/" + Markup.num(t.opt("max")));
+            }
+        } catch (Exception | OutOfMemoryError e) {
+            if (notes.length() > 0) notes.append(' ');
+            notes.append("(Could not draw the red-ink marked script: ").append(e.getMessage()).append(")");
+        }
     }
 
     private static String aiName(String ai) {
@@ -447,6 +490,8 @@ public final class MainActivity extends Activity {
     private static int countImages(JSONObject m) {
         JSONArray a = m.optJSONArray("imgs");
         if (a != null && a.length() > 0) return a.length();
+        JSONObject pdf = m.optJSONObject("pdf");   // PDF pages picked but not drawn yet
+        if (pdf != null) return Math.max(1, pdf.optInt("to") - pdf.optInt("from") + 1);
         return m.optString("img").isEmpty() ? 0 : 1;
     }
 
@@ -683,6 +728,7 @@ public final class MainActivity extends Activity {
                         reply.put("level", levelName(level)).put("agent", Agents.name(level));
                         if (picked) reply.put("picked", true);
                         if (second) reply.put("second", true);
+                        markScript(forAi, reply, notes);
                         if (notes.length() > 0) reply.put("note", notes.toString());
                         break;
                     } catch (Gemini.Cancelled e) {
@@ -957,6 +1003,34 @@ public final class MainActivity extends Activity {
 
         @JavascriptInterface
         public void clearAttach() { clearPending(); }
+
+        @JavascriptInterface
+        public void openPdf(String chatId, int index, boolean share) {
+            JSONObject c = chats.load(chatId);
+            JSONArray ms = c == null ? null : c.optJSONArray("messages");
+            JSONObject m = ms == null ? null : ms.optJSONObject(index);
+            String name = m == null ? "" : m.optString("marked");
+            if (chats.image(chatId, name) == null) { toast("The marked script was not found."); return; }
+            Uri u = PhotoProvider.imageUri(chatId, name);
+            Intent i;
+            if (share) {
+                Intent send = new Intent(Intent.ACTION_SEND).setType("application/pdf")
+                        .putExtra(Intent.EXTRA_STREAM, u).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                send.setClipData(ClipData.newRawUri("script", u));
+                i = Intent.createChooser(send, "Share marked script");
+            } else {
+                i = new Intent(Intent.ACTION_VIEW).setDataAndType(u, "application/pdf")
+                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            }
+            final Intent go = i;
+            main.post(() -> {
+                try {
+                    startActivity(go);
+                } catch (ActivityNotFoundException e) {
+                    toast("No PDF viewer found. Install Google Drive or a PDF reader.");
+                }
+            });
+        }
 
         @JavascriptInterface
         public void voice(String lang) {

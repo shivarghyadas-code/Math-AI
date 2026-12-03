@@ -269,3 +269,12 @@ details.team summary { cursor: pointer; font-size: .85em; color: var(--brand); f
 .lv-chip.set { background: var(--brand-soft); border-style: solid; font-weight: 600; }
 .lv-opt .small { display: block; margin: 2px 0 0; }
 .lv-opt.on { border-color: var(--brand); background: var(--brand-soft); }
+
+/* marked script */
+.pdf-card { display: flex; align-items: center; gap: 12px; margin: 10px 0 4px; padding: 12px; border-radius: 14px;
+  background: #fff5f5; border: 1.5px solid #d50000; color: #b00000; }
+html.dark .pdf-card { background: #2a1616; color: #ff8a80; border-color: #ff5252; }
+.pdf-card .big { font-size: 1.6em; }
+.pdf-card .t { flex: 1; font-size: .9em; }
+.pdf-card .t b { display: block; font-size: 1.05em; }
+.pdf-card button { font-weight: 700; font-size: .85em; border: 1.5px solid currentColor; border-radius: 14px; padding: 5px 10px; }

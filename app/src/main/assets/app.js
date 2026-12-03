@@ -210,7 +210,12 @@
       const head = who ? '<div class="ai-label ' + (m.ai || '') + '"><i></i>' + esc(who)
         + (m.second ? ' · second opinion' : '') + (m.level ? ' · ' + (m.agent || m.level) + ' · ' + m.level + (m.picked ? ' (your pick)' : '') : '') + (m.team ? teamBadge(m) : '') + '</div>' : '';
       if (m.error) card.innerHTML = head + '<p>⚠️ ' + esc(m.text) + '</p>';
-      else card.innerHTML = head + (m.note ? '<p class="ai-note">' + esc(m.note) + '</p>' : '') + MathRender.render(m.text, false);
+      else card.innerHTML = head + (m.note ? '<p class="ai-note">' + esc(m.note) + '</p>' : '') + pdfCard(m) + MathRender.render(m.text, false);
+      const pc = card.querySelector('.pdf-card');
+      if (pc) {
+        pc.querySelector('.open').onclick = () => call('openPdf', S.chatId, index, false);
+        pc.querySelector('.share').onclick = () => call('openPdf', S.chatId, index, true);
+      }
       if (m.team && !m.error) appendTeam(card, m);
       addActs(wrap, m, index);
     }
@@ -271,6 +276,12 @@
     }
     if (m.ai === 'gemini' || model.startsWith('gemini')) return 'Gemini';
     return '';
+  }
+  function pdfCard(m) {
+    if (!m.marked) return '';
+    return '<div class="pdf-card"><span class="big">📝</span><div class="t"><b>Marked script'
+      + (m.score ? ': ' + esc(m.score) : '') + '</b>Red-ink marks on every page + marks grid</div>'
+      + '<button class="open">Open</button><button class="share">Share</button></div>';
   }
   function lastUserIndex() {
     for (let i = S.msgs.length - 1; i >= 0; i--) if (S.msgs[i].role === 'user') return i;
