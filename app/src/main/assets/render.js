@@ -45,6 +45,7 @@
     let text = String(md || '');
     // the hidden ```marks block (positions for the red-ink marking) is for the app, not for reading
     text = text.replace(/```marks[\s\S]*?(```|$)/g, '');
+    text = text.replace(/```learn[\s\S]*?(```|$)/g, '');   // the hidden topic tag
     const svgs = [], maths = [], plots = [];
 
     // 0. ```plot graphs (drawn exactly by plot.js)

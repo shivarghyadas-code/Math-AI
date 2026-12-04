@@ -46,6 +46,7 @@ public final class MainActivity extends Activity {
 
     private WebView web;
     private Store store;
+    private Adapt adapt;
     private Chats chats;
     private Pdfs pdfs;
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -67,6 +68,7 @@ public final class MainActivity extends Activity {
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
         store = new Store(this);
+        adapt = new Adapt(this);
         chats = new Chats(this);
         pdfs = new Pdfs(this);
         pdfWork.execute(() -> {
@@ -322,7 +324,7 @@ public final class MainActivity extends Activity {
 
     // ------------------------------------------------------------------ asking Gemini
 
-    private static final String[] MODES = {"ask", "teach", "board", "quiz", "check", "formula", "practice", "paper"};
+    private static final String[] MODES = {"ask", "teach", "visual", "board", "quiz", "check", "formula", "practice", "paper"};
 
     private static String validMode(String m) {
         for (String x : MODES) if (x.equals(m)) return m;
@@ -388,6 +390,8 @@ public final class MainActivity extends Activity {
                             : "Solve or explain the maths question in the photo.";
                 }
                 String note = Tutor.modeNote(mode, m.optInt("marks"), level);
+                String an = adapt.messageNote(mode, text);
+                if (!an.isEmpty()) note = note.isEmpty() ? an : note + "\n\n" + an;
                 if ("check".equals(mode)) {
                     String bk = bookletNote(m.optString("text"));
                     if (!bk.isEmpty()) note = (note.isEmpty() ? "" : note + "\n\n") + bk;
@@ -774,7 +778,8 @@ public final class MainActivity extends Activity {
                     }
                 }
                 JSONArray conv = contents(forAi);
-                String sys = Tutor.system(store.get("level"), store.get("lang")) + Agents.note(level, qmode);
+                String sys = Tutor.system(store.get("level"), store.get("lang")) + Agents.note(level, qmode)
+                        + adapt.note(store.get("lang"));
                 Gemini.Listener l = soFar -> {
                     partial[0] = soFar;
                     long now = System.currentTimeMillis();
@@ -810,6 +815,7 @@ public final class MainActivity extends Activity {
                         }
                         if (picked) reply.put("picked", true);
                         if (second) reply.put("second", true);
+                        reply.put("text", adapt.digest(reply.optString("text"), qmode));
                         markScript(forAi, reply, notes);
                         if (notes.length() > 0) reply.put("note", notes.toString());
                         break;
@@ -856,6 +862,15 @@ public final class MainActivity extends Activity {
     // ------------------------------------------------------------------ the bridge used by app.js
 
     private final class Bridge {
+        @JavascriptInterface
+        public String adaptInfo() { return adapt.info(); }
+
+        @JavascriptInterface
+        public void adaptSet(String key, String val) { if (key != null && val != null) adapt.set(key, val); }
+
+        @JavascriptInterface
+        public void adaptReset() { adapt.reset(); }
+
         @JavascriptInterface
         public String init() {
             try {
@@ -962,6 +977,7 @@ public final class MainActivity extends Activity {
                 String lv = nextLevel;
                 nextLevel = "";
                 if (lv.matches("easy|medium|hard")) m.put("hard", lv);
+                adapt.observe(t, validMode(mode));
                 File p = pendingPhoto(), pt = pendingThumb();
                 String pdfLabel = pendingPdfLabel;
                 File pend = pendingPdfDir();
