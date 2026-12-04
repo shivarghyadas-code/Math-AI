@@ -128,7 +128,7 @@ final class Chats {
 
     /** Full-size photo for a message, or null. */
     File image(String chatId, String name) {
-        if (!validId(chatId) || name == null || !name.matches("p[0-9]+(_[0-9]{1,2})?\\.jpg|[mq][0-9]+\\.pdf")) return null;
+        if (!validId(chatId) || name == null || !name.matches("p[0-9]+(_[0-9]{1,2})?\\.jpg|[mqd][0-9]+\\.pdf")) return null;
         File f = new File(new File(imgRoot, chatId), name);
         return f.exists() ? f : null;
     }
