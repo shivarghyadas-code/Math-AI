@@ -324,7 +324,7 @@ public final class MainActivity extends Activity {
 
     // ------------------------------------------------------------------ asking Gemini
 
-    private static final String[] MODES = {"ask", "teach", "visual", "board", "quiz", "check", "formula", "practice", "paper"};
+    private static final String[] MODES = {"ask", "teach", "visual", "trick", "board", "quiz", "check", "formula", "practice", "paper"};
 
     private static String validMode(String m) {
         for (String x : MODES) if (x.equals(m)) return m;

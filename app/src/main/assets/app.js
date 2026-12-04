@@ -36,7 +36,7 @@
     ]
   };
   const LEVEL_SHORT = { board: 'Class 11–12', jee: 'JEE', ug: 'BSc / BTech', pg: 'MSc' };
-  const MODE_TAG = { visual: 'Picture lesson', ask: '', teach: 'Teach me', board: 'Exam answer', quiz: 'Quiz', check: 'Check my work',
+  const MODE_TAG = { trick: 'Quick tricks', visual: 'Picture lesson', ask: '', teach: 'Teach me', board: 'Exam answer', quiz: 'Quiz', check: 'Check my work',
     formula: 'Formulas', practice: 'Practice', paper: 'Question paper' };
   // full mock papers offered first in Practice, per level
   const MOCKS = {
@@ -58,8 +58,9 @@
     pg: [['★ Mixed revision test', 'Make a FULL MOCK PAPER: a CSIR-NET / GATE style mixed MSc mathematics test of 20 '
       + 'questions across analysis, algebra, linear algebra, complex analysis, topology and ODE/PDE.']]
   };
-  const CHIP_ASK = { visual: 'Teach me with pictures: ', teach: 'Teach me ', quiz: 'Quiz me on ', formula: 'Formula sheet for ', practice: 'Practice set on ' };
+  const CHIP_ASK = { trick: 'Quick tricks and simple formulas for ', visual: 'Teach me with pictures: ', teach: 'Teach me ', quiz: 'Quiz me on ', formula: 'Formula sheet for ', practice: 'Practice set on ' };
   const PLACE = {
+    trick: 'Which formula or topic do you want a quick trick for?',
     visual: 'What should I teach you with pictures? e.g. a chapter, a topic or a question',
     paper: 'Or type: e.g. 35 marks paper on Optics, with answers',
     ask: 'Ask any maths question…',
@@ -325,6 +326,7 @@
       });
       const lu = S.msgs[lastUserIndex()] || {};
       if (!m.error && !/visual|check|paper/.test(lu.mode || '')) add('🖼️ Explain with pictures', pictureAgain);
+      if (!m.error && !/trick|check|paper/.test(lu.mode || '')) add('⚡ Short trick', () => trickFor('', ''));
       add('↻ Try again', () => retry());
     }
   }
@@ -357,6 +359,7 @@
     const box = $('#msgs'); box.innerHTML = '';
     S.msgs.forEach((m, i) => box.appendChild(msgEl(m, i)));
     $('#welcome').hidden = S.msgs.length > 0;
+    if (!S.msgs.length) renderWeak();
     noKeyBanner();
     scrollDown(true);
   }
@@ -599,7 +602,7 @@
     S.mode = m;
     $$('.mode').forEach((b) => b.classList.toggle('on', b.dataset.mode === m));
     $('#marksRow').hidden = m !== 'board';
-    const chips = m === 'formula' || m === 'practice' || ((m === 'quiz' || m === 'teach' || m === 'visual') && !modeRunning(m));
+    const chips = m === 'formula' || m === 'practice' || ((m === 'quiz' || m === 'teach' || m === 'visual' || m === 'trick') && !modeRunning(m));
     $('#chapters').hidden = !chips;
     if (chips) buildTopics();
     $('#input').placeholder = PLACE[m];
@@ -681,6 +684,34 @@
     const r = $('#adReset');
     if (r) r.onclick = () => { call('adaptReset'); adaptUi(); toast('Forgotten. It starts learning again from now.'); };
   }
+  // ------------------------------------------------------------------ weak parts → quick tricks
+  function trickFor(topic, parts) {
+    const prev = S.mode;
+    setMode('trick', true);
+    send(topic ? 'Give me quick tricks and the formulas in simple words for my weak parts in ' + topic + (parts ? ' (' + parts + ')' : '') + '.'
+      : 'Give me a short trick and the formula in simple words for this.');
+    setMode(prev, true);
+  }
+  function renderWeak() {
+    const box = $('#weakBox');
+    if (!box) return;
+    let a = {};
+    try { a = JSON.parse(call('adaptInfo') || '{}'); } catch (e) { a = {}; }
+    const wl = (a.weakList || []).slice(0, 5);
+    box.hidden = !wl.length || a.on === false;
+    if (box.hidden) return;
+    box.innerHTML = '<p class="small"><b>⚡ Your weak spots</b> — found from your questions, answers and marks. Tap one for quick tricks.</p>'
+      + wl.map((w, i) => '<button class="chap weak-chip" data-i="' + i + '"><b>' + esc(w.t) + '</b>'
+        + (w.parts ? '<small>' + esc(w.parts) + '</small>' : '') + '</button>').join('')
+      + (wl.length > 1 ? '<button class="chap weak-chip all" data-i="all"><b>All of them</b></button>' : '');
+    box.querySelectorAll('.weak-chip').forEach((b) => {
+      b.onclick = () => {
+        if (b.dataset.i === 'all') trickFor(wl.map((w) => w.t + (w.parts ? ' (' + w.parts + ')' : '')).join('; '), '');
+        else trickFor(wl[+b.dataset.i].t, wl[+b.dataset.i].parts);
+      };
+    });
+  }
+
   function pictureAgain() {
     const prev = S.mode;
     setMode('visual', true);
