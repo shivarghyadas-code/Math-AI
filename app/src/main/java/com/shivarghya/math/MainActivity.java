@@ -336,6 +336,12 @@ public final class MainActivity extends Activity {
         JSONArray ms = chat.getJSONArray("messages");
         String id = chat.getString("id"), level = store.get("level");
         int start = Math.max(0, ms.length() - MAX_TURNS);
+        // the WBCHSE board pack goes with the newest message only, so a long chat does not resend it every turn
+        int newest = -1;
+        for (int i = ms.length() - 1; i >= start; i--) {
+            JSONObject x = ms.getJSONObject(i);
+            if (!x.optBoolean("error") && !"model".equals(x.optString("role"))) { newest = i; break; }
+        }
         // photos and PDF pages: only the most recent ones are sent again, to keep it fast and cheap
         int imagesLeft = MAX_IMAGES_SENT;
         boolean[] sendPhoto = new boolean[ms.length()];
@@ -401,6 +407,7 @@ public final class MainActivity extends Activity {
                 if ("check".equals(mode) && countImages(m) > 0 && !note.contains("[MARK MY SCRIPT ON THE PAGES") && !note.contains("```marks")) {
                     note = (note.isEmpty() ? "" : note + "\n\n") + Tutor.markupNote(countImages(m), level);
                 }
+                if (i == newest && Board.wanted(mode, level)) note = (note.isEmpty() ? "" : note + "\n\n") + Board.pack();
                 parts.put(new JSONObject().put("text", note.isEmpty() ? text : text + "\n\n" + note));
             } else {
                 String t = m.optString("text");
