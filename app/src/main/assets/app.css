@@ -450,3 +450,6 @@ html.dark .bk-card { background: #171a33; color: #9fa8ff; border-color: #7c86ff;
 #modes { gap: 8px; }
 .lv-chip.exam-chip.set { border-style: solid; font-weight: 600; }
 .exam-opt.on, .lv-opt.on { outline: 2px solid var(--brand); }
+
+/* Beast mode */
+.exam-opt.beast-opt { border: 1.5px solid #f59e0b; background: linear-gradient(90deg, rgba(245,158,11,.12), transparent); font-weight: 700; }
